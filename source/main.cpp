@@ -37,6 +37,7 @@
 #include <ultra.hpp>
 
 #include "code_patch.hpp"
+#include "off_block.hpp"
 #include "disasm.hpp"
 #include <dmntcht.h>
 #include <cctype>
@@ -8239,6 +8240,39 @@ static bool RestoreCodePatches(const DmntCheatProcessMetadata &md,
   return true;
 }
 
+// A cheat turned off with an off block (off_block.hpp: a C046E5E0 block after
+// its code that never runs): the cheat's loads and math are replayed against the
+// game as it is now, then the block's stores are made once, so the game gets its
+// own value back. False when the cheat has no off block.
+static bool RunOffBlock(const DmntCheatProcessMetadata &md,
+                        const DmntCheatDefinition &d) {
+  namespace ob = breeze_core::offblock;
+  if (!ob::has(d.opcodes, d.num_opcodes))
+    return false;
+  ob::Regions rg;
+  rg.main = md.main_nso_extents.base;
+  rg.heap = md.heap_extents.base;
+  rg.alias = md.alias_extents.base;
+  rg.aslr = md.address_space_extents.base;
+  u64 r1 = 0;
+  if (!MasterR1(md, r1))
+    r1 = 0;
+  auto read = [](uint64_t address, void *out, uint32_t size) {
+    return R_SUCCEEDED(dmntchtReadCheatProcessMemory(address, out, size));
+  };
+  auto static_reg = [](uint32_t index, uint64_t &value) {
+    return R_SUCCEEDED(dmntchtReadStaticRegister(&value, (u8)index));
+  };
+  std::vector<ob::Write> writes;
+  std::string why;
+  if (!ob::plan(d.opcodes, d.num_opcodes, rg, r1, read, static_reg, writes,
+                why))
+    return true;
+  for (const auto &w : writes)
+    dmntchtWriteCheatProcessMemory(w.address, &w.value, w.width);
+  return true;
+}
+
 // After a cheat was toggled in the list.  True when other cheats changed
 // state too (the list needs drawing again).
 bool AfterCheatToggled(u32 cheat_id) {
@@ -8268,8 +8302,11 @@ bool AfterCheatToggled(u32 cheat_id) {
     return false;
   }
 
-  if (!entry.enabled && RestoreCodePatches(md, entry.definition))
-    return false;
+  if (!entry.enabled) {
+    const bool patched = RestoreCodePatches(md, entry.definition);
+    if (RunOffBlock(md, entry.definition) || patched)
+      return false;
+  }
 
   EnsureModNames();
   const std::string mod = ModOf(entry.definition.readable_name);
