@@ -1,5 +1,6 @@
+/* Copied from Breeze (source/dmntcht.h); keep the two the same. */
 /*
- * Copyright (c) 2018-2020 Atmosphère-NX
+ * Copyright (c) Atmosphère-NX
  *
  * This program is free software; you can redistribute it and/or modify it
  * under the terms and conditions of the GNU General Public License,
@@ -58,6 +59,20 @@ typedef struct {
     DmntFrozenAddressValue value;
 } DmntFrozenAddressEntry;
 
+typedef enum {
+    SET_ADDRESS = 0xAB,
+    READ_STATUS,
+} DmntBreakpointToken;
+typedef struct {
+    u64 address;
+    DmntBreakpointToken token;
+} DmntBreakpointSetting;
+
+typedef struct {
+    u64 address;
+    char name[200];
+} DmntBreakpointResult;
+
 Result dmntchtInitialize(void);
 void dmntchtExit(void);
 Service* dmntchtGetServiceSession(void);
@@ -82,19 +97,33 @@ Result dmntchtGetCheatById(DmntCheatEntry *out_cheat, u32 cheat_id);
 Result dmntchtToggleCheat(u32 cheat_id);
 Result dmntchtAddCheat(DmntCheatDefinition *cheat, bool enabled, u32 *out_cheat_id);
 Result dmntchtRemoveCheat(u32 cheat_id);
+/* The cheats AddCheat and ToggleCheat left off since the last call, because the cheat VM cannot run them; false when none. */
+bool dmntchtTakeRefused(char *text, size_t size);
 Result dmntchtReadStaticRegister(u64 *out, u8 which);
 Result dmntchtWriteStaticRegister(u8 which, u64 value);
 Result dmntchtResetStaticRegisters();
 Result dmntchtSetMasterCheat(DmntCheatDefinition *cheat);
+/* Opcodes the cheat costs in dmnt, which runs an ASM hook cheat in another order than it is stored (dmntcht.c). */
+u32 dmntchtRunOpcodeCount(const DmntCheatDefinition *cheat);
+Result dmntchtMemoryBreakpoint(DmntBreakpointSetting in, DmntBreakpointResult *out);
 
 Result dmntchtGetFrozenAddressCount(u64 *out_count);
 Result dmntchtGetFrozenAddresses(DmntFrozenAddressEntry *buffer, u64 max_count, u64 offset, u64 *out_count);
 Result dmntchtGetFrozenAddress(DmntFrozenAddressEntry *out, u64 address);
 Result dmntchtEnableFrozenAddress(u64 address, u64 width, u64 *out_value);
 Result dmntchtDisableFrozenAddress(u64 address);
-
 Result dmntchtGetGen2WatchData(void *buffer, size_t size);
 Result dmntchtSetGen2WatchData(const void *buffer, size_t size);
+
+// Emulator host jobs (Lichii's dmnt:cht only; Atmosphere refuses both commands).
+// The host runs one of Breeze's heavy jobs natively and writes the same files
+// Breeze writes.  GetHostJobs gives a bit per job it can run.
+#define DMNTCHT_HOST_JOB_ENGINE_SCAN 0
+Result dmntchtGetHostJobs(u64 *out_mask);
+/// 65400 on a throwaway session: whether something serves gen2 (the fork, or an emulator).
+Result dmntchtProbeGen2WatchData(void *buffer, size_t size);
+// `message` gets one line of text (what was written, or why not), NUL-terminated.
+Result dmntchtRunHostJob(u32 job, const char *args, char *message, size_t message_size);
 
 #ifdef __cplusplus
 }

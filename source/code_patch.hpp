@@ -23,6 +23,7 @@
 // include it as it is.
 #pragma once
 
+#include "cheat_words.h"
 #include <cstdint>
 #include <vector>
 
@@ -54,60 +55,7 @@ inline bool same_address(const Patch &a, const Patch &b) {
 // How many words the opcode at op takes, as the cheat VM decodes it; 0 for one this does not
 // know or that runs past the end. Callers treat 0 as "not a cheat this can read".
 inline uint32_t opcode_words(const uint32_t *op, uint32_t left) {
-    if (left == 0) return 0;
-    const uint32_t w = op[0];
-    const uint32_t type = w >> 28;
-    const uint32_t width = (w >> 24) & 0xF;
-    const auto vm_int = [](uint32_t bits) -> uint32_t { return bits == 8 ? 2 : 1; };
-    uint32_t len = 0;
-    switch (type) {
-    case 0x0: len = 2 + vm_int(width); break;                      // 0TMR00AA AAAAAAAA V(V)
-    case 0x1: len = 2 + vm_int(width); break;                      // 1TMC00AA AAAAAAAA V(V)
-    case 0x2: len = 1; break;                                      // 20000000 / 21000000
-    case 0x3: len = (width == 0) ? 2 : 1; break;                   // 300R0000 VVVVVVVV / 310R0000
-    case 0x4: len = 3; break;                                      // 400R0000 VVVVVVVV VVVVVVVV
-    case 0x5: len = 2; break;                                      // 5TMRI0AA AAAAAAAA
-    case 0x6: len = 3; break;                                      // 6T0RIor0 VVVVVVVV VVVVVVVV
-    case 0x7: len = 2; break;                                      // 7T0RC000 VVVVVVVV
-    case 0x8: len = 1; break;                                      // 8kkkkkkk
-    case 0x9: len = 1 + ((((w >> 8) & 0xF) != 0) ? vm_int(width) : 0); break;  // 9TCRSIs0 (V(V))
-    case 0xA: {                                                    // ATSRIOxa (aaaaaaaa)
-        const uint32_t ofs = (w >> 8) & 0xF;
-        len = (ofs == 2 || ofs == 4 || ofs == 5) ? 2 : 1;
-        break;
-    }
-    case 0xC: {
-        const uint32_t sub = (w >> 24) & 0xF;
-        if (sub == 0) {                                            // C0TcSX##
-            const uint32_t bits = (w >> 20) & 0xF;
-            const uint32_t x = (w >> 8) & 0xF;
-            len = (x == 4) ? 1 + vm_int(bits) : (x == 0 || x == 2) ? 2 : 1;
-        } else if (sub == 1 || sub == 2 || sub == 3) {             // C1 / C2 / C3
-            len = 1;
-        } else if (sub == 4) {                                     // C4 extended keypress
-            len = 3;
-        } else {
-            return 0;
-        }
-        break;
-    }
-    case 0xF: {
-        if (((w >> 24) & 0xF) != 0xF) return 0;
-        const uint32_t sub = (w >> 20) & 0xF;
-        if (sub == 0 || sub == 1) {                                // FF0 / FF1
-            len = 1;
-        } else if (sub == 0xF) {                                   // FFFTIX##
-            const uint32_t x = (w >> 8) & 0xF;
-            len = (x == 0 || x == 2) ? 2 : 1;
-        } else {
-            return 0;
-        }
-        break;
-    }
-    default:
-        return 0;
-    }
-    return len <= left ? len : 0;
+    return breeze_cheat_words(op, left);
 }
 
 // Words of a keypress condition opening the cheat: 8kkkkkkk (1) or Breeze's extended

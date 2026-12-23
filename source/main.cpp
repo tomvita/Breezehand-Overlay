@@ -8377,6 +8377,13 @@ static void LoadAdd(DmntCheatEntry &entry) {
   dmntchtAddCheat(&(entry.definition), entry.enabled, &(entry.cheat_id));
 }
 
+// Names the cheats left off because the cheat VM can't run them (dmntcht.c).
+void ShowRefusedCheats() {
+  char text[0x100];
+  if (dmntchtTakeRefused(text, sizeof(text)) && tsl::notification)
+    tsl::notification->show(text);
+}
+
 bool ParseCheats(const std::string &path) {
   // Clear existing cheats before loading new ones
   ClearCheats();
@@ -8523,6 +8530,7 @@ bool ParseCheats(const std::string &path) {
         pfile); // take note that if any error occured above this isn't closed
     // The caves before any hook that guards on them is turned on.
     WriteAllCaveFills();
+    ShowRefusedCheats();
     return true;
   }
   return false;
@@ -8712,6 +8720,7 @@ void LoadToggles(const std::string &path) {
       }
     }
   }
+  ShowRefusedCheats();
 }
 
 bool TryDownloadCheats(bool notify = true) {
@@ -16045,7 +16054,15 @@ public:
                   displayName, cheat.enabled, cheat.cheat_id, m_cheatFontSize);
               toggleItem->setStateChangedListener([cheat,
                                                    displayName](bool state) {
-                dmntchtToggleCheat(cheat.cheat_id);
+                if (R_FAILED(dmntchtToggleCheat(cheat.cheat_id))) {
+                  // One the cheat VM can't run stays off; the row goes back.
+                  CheatUtils::ShowRefusedCheats();
+                  jumpItemName = displayName;
+                  jumpItemExactMatch.store(true, release);
+                  skipJumpReset.store(true, release);
+                  refreshPage.store(true, std::memory_order_release);
+                  return;
+                }
                 // A mod value turned on turns the others off: draw again.
                 if (CheatUtils::AfterCheatToggled(cheat.cheat_id)) {
                   jumpItemName = displayName;
