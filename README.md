@@ -24,7 +24,7 @@ Unlike traditional overlays that display only a single scrolling line (making lo
 - **Additional Notes Support**: Display detailed cheat notes alongside descriptions
 - **Per-Game Settings**: Each game can have custom UI configurations:
   - Font size (some games need to display many cheats, others have long descriptions)
-  - Box sizing (adapts to the amount of content)
+  - Boxes adapt to the amount of content by themselves
   - Notes visibility (toggle notes on/off depending on user's needs)
 
 ### 🎮 Advanced Cheat Management
@@ -33,13 +33,13 @@ Unlike traditional overlays that display only a single scrolling line (making lo
 Breezehand can automatically download cheats from popular cheat repositories. The versioning system works as follows:
 
 1. **Base URL Configuration**: Add cheat source URLs to `sdmc:/config/breezehand/cheat_url_txt`
-   - URLs can include `{TITLE_ID}` placeholder which will be replaced with the game's title ID
-   - The `{TITLE_ID}` placeholder can appear anywhere in the URL path
+   - Each URL is the address of the cheat file itself. `{TID}` is replaced with the game's title ID, `{BID}` with its build ID, `{bid}` with the build ID in lower case and `{TITLE}` with the game's name
+   - The placeholders can appear anywhere in the URL
 2. **Automatic Detection**: Detects the running game's Title ID and Build ID
 3. **Smart Version Checking**: 
-   - Replaces `{TITLE_ID}` placeholder in the configured URL
-   - Attempts to download the base version: `{BUILD_ID}.txt`
-   - If successful, checks for versioned cheats: `{BUILD_ID}.v1.txt`, `{BUILD_ID}.v2.txt`, etc.
+   - Replaces the placeholders in the configured URL
+   - Attempts to download the base version, for example `{BID}.txt`
+   - If successful, checks for versioned cheats: `{BID}.v1.txt`, `{BID}.v2.txt`, etc. (only when the URL ends in `.txt`)
    - Continues checking up to `.v15.txt` until a version is not found
    - Downloads the highest available version automatically
 4. **Multi-Source Support**: Cycle through multiple configured URLs by pressing "Download from URL" repeatedly
@@ -82,28 +82,28 @@ This allows cheat authors to publish updated cheat versions without breaking com
 2. Open Breezehand overlay
 3. Navigate to the Cheat Menu
 4. Press **A** to toggle individual cheats or enter folders
-5. Press **X** to open Cheat Settings:
+5. Press **X** to open Cheat Options:
    - **Download from URL**: Download cheats from configured sources (press multiple times to cycle through URLs)
-   - **Font Size**: Adjust font size for this game
-   - **Box Height**: Customize display box height
-   - **Toggle Notes**: Show/hide additional cheat notes
+   - **Load from File** / **Load from AMS**: Load the saved cheats and switch on the ones that were on
+   - **Save to File (Breeze)** / **Save to AMS**: Save the cheats and which ones are on
+6. In the list of cheats, **ZL + R** makes the text larger, **ZL + L** smaller, and **Y** shows or hides the notes. This is remembered for each game
 
 ### Cheat URL Configuration
 Create `sdmc:/config/breezehand/cheat_url_txt` with your cheat sources (one URL per line):
 
 > **Note**: A template file with example URLs is included in the release. See the included `cheat_url_txt` template for reference.
 ```
-https://example.com/cheats/{TITLE_ID}/
-https://cdn.example.com/{TITLE_ID}/atmosphere/
-https://github.com/user/repo/raw/main/
+https://example.com/cheats/{TID}/{BID}.txt
+https://cdn.example.com/{TID}/atmosphere/{bid}.txt
+https://github.com/user/repo/raw/main/{BID}.txt
 ```
 
 **How Versioning Works:**
 When you press "Download from URL", the overlay:
 1. Detects your game's title ID and build ID (e.g., title: `0100ABC001234000`, build: `A1B2C3D4E5F60708`)
-2. Replaces `{TITLE_ID}` in your configured URL (can appear anywhere in the URL)
-3. Tries to download the base version: `{BUILD_ID}.txt` (e.g., `A1B2C3D4E5F60708.txt`)
-4. If successful, checks for newer versions: `{BUILD_ID}.v1.txt`, `{BUILD_ID}.v2.txt`, `{BUILD_ID}.v3.txt`... up to `.v15.txt`
+2. Replaces `{TID}`, `{BID}`, `{bid}` and `{TITLE}` in your configured URL (they can appear anywhere in the URL)
+3. Tries to download the base version: `{BID}.txt` (e.g., `A1B2C3D4E5F60708.txt`)
+4. If successful, checks for newer versions: `{BID}.v1.txt`, `{BID}.v2.txt`, `{BID}.v3.txt`... up to `.v15.txt`
 5. Downloads the highest version found
 6. Saves to `sdmc:/switch/breeze/cheats/{TITLE_ID}/`
 
@@ -120,9 +120,9 @@ When you press "Download from URL", the overlay:
 
 **Save Buttons:**
 Breezehand provides two save options:
-1. **Save** - Saves your cheat toggles to the Breeze directory
+1. **Save to File (Breeze)** - Saves your cheats and toggles to the Breeze directory
    - Creates a toggle file that remembers which cheats are enabled
-   - Cheats are automatically toggled on when you open the menu
+   - **Load from File** loads them and switches the same ones on
 2. **Save to AMS** - Copies enabled cheats to Atmosphere directory
    - Saves enabled cheats to `sdmc:/atmosphere/contents/{TITLE_ID}/cheats/`
    - Also creates a toggle file for automatic activation
@@ -130,9 +130,9 @@ Breezehand provides two save options:
 
 **Example URL Configuration:**
 ```
-https://example.com/cheats/{TITLE_ID}/
-https://cdn.example.com/{TITLE_ID}/atmosphere/
-https://github.com/user/repo/raw/main/
+https://example.com/cheats/{TID}/{BID}.txt
+https://cdn.example.com/{TID}/atmosphere/{bid}.txt
+https://github.com/user/repo/raw/main/{BID}.txt
 ```
 
 ### Organizing Cheats with Folders (For Cheat Authors)
